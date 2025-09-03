@@ -1,0 +1,1387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Space Team Command - Mobile</title>
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+body {
+    background: #000;
+    color: #fff;
+    font-family: 'Courier New', monospace;
+    overflow: hidden;
+    position: fixed;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+}
+
+/* Starfield Background */
+#stars {
+    position: fixed;
+    width: 100%;
+    height: 60%;
+    background: radial-gradient(ellipse at center, #0a0a1a 0%, #000 100%);
+    z-index: 0;
+}
+
+.star {
+    position: absolute;
+    width: 2px;
+    height: 2px;
+    background: white;
+    border-radius: 50%;
+    animation: twinkle 3s infinite;
+}
+
+@keyframes twinkle {
+    0%, 100% { opacity: 0.3; }
+    50% { opacity: 1; }
+}
+
+/* Top Section (60% of screen) */
+#top-section {
+    position: relative;
+    height: 60vh;
+    display: flex;
+    flex-direction: column;
+    z-index: 1;
+}
+
+/* HUD Display */
+#hud {
+    background: rgba(0, 0, 0, 0.9);
+    border-bottom: 2px solid #0ff;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 20px;
+    height: 50px;
+}
+
+.hud-item {
+    font-size: 14px;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+}
+
+#score {
+    color: #0ff;
+    text-shadow: 0 0 10px #0ff;
+}
+
+#health {
+    color: #f00;
+    text-shadow: 0 0 10px #f00;
+}
+
+#timer {
+    color: #ff0;
+    text-shadow: 0 0 10px #ff0;
+}
+
+/* Command Display */
+#command-area {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+#command-display {
+    background: rgba(0, 0, 0, 0.95);
+    border: 3px solid #fff;
+    border-radius: 15px;
+    padding: 20px 30px;
+    font-size: 24px;
+    font-weight: bold;
+    text-align: center;
+    min-width: 80%;
+    max-width: 500px;
+    box-shadow: 0 0 30px rgba(255, 255, 255, 0.5);
+    animation: pulse 1s infinite;
+}
+
+@keyframes pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.02); }
+}
+
+.command-urgent {
+    border-color: #f00 !important;
+    animation: urgentPulse 0.5s infinite !important;
+}
+
+@keyframes urgentPulse {
+    0%, 100% { 
+        transform: scale(1);
+        box-shadow: 0 0 30px rgba(255, 0, 0, 0.8);
+    }
+    50% { 
+        transform: scale(1.05);
+        box-shadow: 0 0 50px rgba(255, 0, 0, 1);
+    }
+}
+
+/* Station Tabs */
+#station-tabs {
+    display: flex;
+    background: rgba(0, 0, 0, 0.9);
+    border-top: 2px solid #333;
+    border-bottom: 2px solid #333;
+}
+
+.station-tab {
+    flex: 1;
+    padding: 12px;
+    text-align: center;
+    font-size: 12px;
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    cursor: pointer;
+    transition: all 0.3s;
+    border-right: 1px solid #333;
+    background: rgba(255, 255, 255, 0.05);
+}
+
+.station-tab:last-child {
+    border-right: none;
+}
+
+.station-tab.active {
+    background: rgba(255, 255, 255, 0.2);
+    box-shadow: inset 0 -3px 0 currentColor;
+}
+
+.station-tab.weapons { color: #ff3333; }
+.station-tab.shields { color: #33ff33; }
+.station-tab.engines { color: #3333ff; }
+.station-tab.comms { color: #ffff33; }
+
+/* Bottom Section - Control Panel (40% of screen) */
+#control-panel {
+    position: relative;
+    height: 40vh;
+    background: rgba(10, 10, 20, 0.95);
+    border-top: 3px solid currentColor;
+    overflow: hidden;
+}
+
+/* Station Container */
+.station {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    padding: 15px;
+    display: none;
+    opacity: 0;
+    transform: translateX(100%);
+    transition: all 0.3s ease;
+}
+
+.station.active {
+    display: block;
+    opacity: 1;
+    transform: translateX(0);
+}
+
+.station::before {
+    content: '';
+    position: absolute;
+    top: -50%;
+    left: -50%;
+    width: 200%;
+    height: 200%;
+    background: radial-gradient(circle, transparent 40%, currentColor 100%);
+    opacity: 0.03;
+    pointer-events: none;
+}
+
+/* Station Colors */
+.station.weapons { color: #ff3333; border-color: #ff3333; }
+.station.shields { color: #33ff33; border-color: #33ff33; }
+.station.engines { color: #3333ff; border-color: #3333ff; }
+.station.comms { color: #ffff33; border-color: #ffff33; }
+
+/* Controls Grid */
+.station-controls {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(2, 1fr);
+    gap: 10px;
+    height: 100%;
+}
+
+/* Control Base Styles */
+.control {
+    background: rgba(0, 0, 0, 0.8);
+    border: 2px solid currentColor;
+    border-radius: 12px;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    transition: all 0.2s;
+}
+
+.control-emoji {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    font-size: 24px;
+    z-index: 10;
+    filter: drop-shadow(0 0 5px rgba(255, 255, 255, 0.5));
+}
+
+.control-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    margin-bottom: 5px;
+    opacity: 0.8;
+    letter-spacing: 1px;
+}
+
+.control.active {
+    box-shadow: 0 0 20px currentColor;
+    transform: scale(0.98);
+}
+
+/* Button Control */
+.btn-control {
+    width: 70px;
+    height: 70px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, 
+        rgba(255, 255, 255, 0.3) 0%, 
+        currentColor 50%, 
+        rgba(0, 0, 0, 0.5) 100%);
+    border: 3px solid currentColor;
+    cursor: pointer;
+    transition: all 0.1s;
+    position: relative;
+    box-shadow: 
+        inset 0 -5px 10px rgba(0, 0, 0, 0.5),
+        0 2px 10px currentColor;
+}
+
+.btn-control:active {
+    transform: scale(0.95);
+    box-shadow: 
+        inset 0 -2px 5px rgba(0, 0, 0, 0.5),
+        0 0 30px currentColor;
+}
+
+/* Slider Control */
+.slider-container {
+    width: 90%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.slider-control {
+    width: 100%;
+    height: 35px;
+    -webkit-appearance: none;
+    appearance: none;
+    background: rgba(255, 255, 255, 0.1);
+    border: 2px solid currentColor;
+    border-radius: 20px;
+    outline: none;
+}
+
+.slider-control::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 30px;
+    height: 30px;
+    background: radial-gradient(circle, currentColor 60%, #000 100%);
+    border: 2px solid currentColor;
+    border-radius: 50%;
+    cursor: pointer;
+    box-shadow: 0 0 10px currentColor;
+}
+
+.slider-value {
+    font-size: 16px;
+    margin-top: 5px;
+    font-weight: bold;
+}
+
+/* Toggle Control */
+.toggle-control {
+    width: 80px;
+    height: 40px;
+    background: linear-gradient(to right, 
+        rgba(255, 0, 0, 0.2) 0%, 
+        rgba(0, 255, 0, 0.2) 100%);
+    border: 3px solid currentColor;
+    border-radius: 40px;
+    position: relative;
+    cursor: pointer;
+    box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.5);
+}
+
+.toggle-slider {
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    width: 28px;
+    height: 28px;
+    background: radial-gradient(circle at 30% 30%, 
+        #fff 0%, 
+        currentColor 100%);
+    border-radius: 50%;
+    transition: transform 0.2s;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5);
+}
+
+.toggle-control.on .toggle-slider {
+    transform: translateX(40px);
+}
+
+.toggle-state {
+    font-size: 13px;
+    margin-top: 5px;
+    font-weight: bold;
+}
+
+/* Dial Control */
+.dial-control {
+    width: 80px;
+    height: 80px;
+    border: 3px solid currentColor;
+    border-radius: 50%;
+    position: relative;
+    cursor: pointer;
+    background: radial-gradient(circle at center, 
+        rgba(255, 255, 255, 0.1) 0%, 
+        rgba(0, 0, 0, 0.8) 100%);
+    box-shadow: 
+        inset 0 0 20px rgba(0, 0, 0, 0.5),
+        0 0 10px currentColor;
+}
+
+.dial-pointer {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 35px;
+    height: 4px;
+    background: linear-gradient(to right, 
+        currentColor 0%, 
+        #fff 100%);
+    transform-origin: left center;
+    transition: transform 0.2s;
+    box-shadow: 0 0 10px currentColor;
+}
+
+.dial-marks {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.dial-mark {
+    position: absolute;
+    width: 2px;
+    height: 10px;
+    background: currentColor;
+    opacity: 0.5;
+}
+
+.dial-value {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 18px;
+    font-weight: bold;
+}
+
+/* Keypad Control */
+.keypad-control {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    gap: 3px;
+    width: 85%;
+    height: 80%;
+}
+
+.keypad-btn {
+    background: linear-gradient(135deg, 
+        rgba(255, 255, 255, 0.2) 0%, 
+        rgba(255, 255, 255, 0.05) 100%);
+    border: 1px solid currentColor;
+    border-radius: 5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.1s;
+}
+
+.keypad-btn:active {
+    background: currentColor;
+    color: #000;
+    transform: scale(0.95);
+}
+
+.keypad-display {
+    position: absolute;
+    bottom: 2px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 11px;
+    background: rgba(0, 0, 0, 0.9);
+    padding: 2px 8px;
+    border-radius: 3px;
+    border: 1px solid currentColor;
+}
+
+/* Gauge Control */
+.gauge-container {
+    width: 90%;
+    position: relative;
+}
+
+.gauge-control {
+    width: 100%;
+    height: 30px;
+    background: rgba(255, 255, 255, 0.1);
+    border: 2px solid currentColor;
+    border-radius: 15px;
+    position: relative;
+    overflow: hidden;
+    box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.5);
+}
+
+.gauge-fill {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 100%;
+    background: linear-gradient(to right, 
+        currentColor 0%, 
+        rgba(255, 255, 255, 0.8) 100%);
+    transition: width 0.3s;
+    box-shadow: 0 0 10px currentColor;
+}
+
+.gauge-target {
+    position: absolute;
+    top: -5px;
+    width: 3px;
+    height: 40px;
+    background: #fff;
+    box-shadow: 0 0 10px #fff;
+}
+
+.gauge-value {
+    position: absolute;
+    top: -25px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 14px;
+    font-weight: bold;
+}
+
+/* Success/Failure Animations */
+@keyframes success {
+    0% { background: rgba(0, 255, 0, 0); }
+    50% { background: rgba(0, 255, 0, 0.3); }
+    100% { background: rgba(0, 255, 0, 0); }
+}
+
+@keyframes failure {
+    0% { background: rgba(255, 0, 0, 0); }
+    50% { background: rgba(255, 0, 0, 0.3); }
+    100% { background: rgba(255, 0, 0, 0); }
+}
+
+.success-flash {
+    animation: success 0.5s;
+}
+
+.failure-flash {
+    animation: failure 0.5s;
+}
+
+/* Game Over Screen */
+#game-over {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.95);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 2000;
+}
+
+#game-over.active {
+    display: flex;
+}
+
+.game-over-title {
+    font-size: 36px;
+    margin-bottom: 20px;
+    text-shadow: 0 0 20px #f00;
+}
+
+.final-score {
+    font-size: 24px;
+    color: #0ff;
+    margin-bottom: 30px;
+}
+
+.restart-btn {
+    padding: 15px 40px;
+    font-size: 18px;
+    background: #0ff;
+    color: #000;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    transition: all 0.3s;
+}
+
+.restart-btn:hover {
+    transform: scale(1.1);
+    box-shadow: 0 0 30px #0ff;
+}
+
+/* Responsive adjustments */
+@media (min-width: 768px) {
+    .station-controls {
+        max-width: 600px;
+        margin: 0 auto;
+    }
+    
+    #command-display {
+        font-size: 28px;
+    }
+}
+
+@media (max-height: 600px) {
+    #hud {
+        height: 40px;
+        padding: 5px 15px;
+    }
+    
+    .hud-item {
+        font-size: 12px;
+    }
+    
+    #command-display {
+        font-size: 20px;
+        padding: 15px 20px;
+    }
+    
+    .control-emoji {
+        font-size: 20px;
+    }
+}
+</style>
+</head>
+<body>
+
+<!-- Starfield Background -->
+<div id="stars"></div>
+
+<!-- Top Section -->
+<div id="top-section">
+    <!-- HUD -->
+    <div id="hud">
+        <div class="hud-item">Score: <span id="score">0</span></div>
+        <div class="hud-item">Hull: <span id="health">100</span>%</div>
+        <div class="hud-item">Time: <span id="timer">0</span>s</div>
+    </div>
+    
+    <!-- Command Area -->
+    <div id="command-area">
+        <div id="command-display">Initializing Systems...</div>
+    </div>
+</div>
+
+<!-- Station Tabs -->
+<div id="station-tabs">
+    <div class="station-tab weapons active" data-station="weapons">⚔️ WEAPONS</div>
+    <div class="station-tab shields" data-station="shields">🛡️ SHIELDS</div>
+    <div class="station-tab engines" data-station="engines">⚙️ ENGINES</div>
+    <div class="station-tab comms" data-station="comms">📡 COMMS</div>
+</div>
+
+<!-- Control Panel -->
+<div id="control-panel">
+    <!-- WEAPONS Station -->
+    <div class="station weapons active">
+        <div class="station-controls">
+            <!-- Fire Button -->
+            <div class="control">
+                <div class="control-emoji">🔥</div>
+                <div class="control-label">Fire</div>
+                <div class="btn-control" data-id="fire-btn"></div>
+            </div>
+            
+            <!-- Targeting Slider -->
+            <div class="control">
+                <div class="control-emoji">🎯</div>
+                <div class="control-label">Target</div>
+                <div class="slider-container">
+                    <input type="range" class="slider-control" data-id="target-slider" min="0" max="100" value="50">
+                    <div class="slider-value">50</div>
+                </div>
+            </div>
+            
+            <!-- Power Toggle -->
+            <div class="control">
+                <div class="control-emoji">⚡</div>
+                <div class="control-label">Power</div>
+                <div class="toggle-control" data-id="power-toggle">
+                    <div class="toggle-slider"></div>
+                </div>
+                <div class="toggle-state">OFF</div>
+            </div>
+            
+            <!-- Missile Dial -->
+            <div class="control">
+                <div class="control-emoji">🚀</div>
+                <div class="control-label">Missile</div>
+                <div class="dial-control" data-id="missile-dial">
+                    <div class="dial-marks"></div>
+                    <div class="dial-pointer"></div>
+                    <div class="dial-value">0</div>
+                </div>
+            </div>
+            
+            <!-- Bomb Keypad -->
+            <div class="control">
+                <div class="control-emoji">💣</div>
+                <div class="control-label">Bomb</div>
+                <div class="keypad-control" data-id="bomb-keypad">
+                    <div class="keypad-btn">1</div>
+                    <div class="keypad-btn">2</div>
+                    <div class="keypad-btn">3</div>
+                    <div class="keypad-btn">4</div>
+                    <div class="keypad-btn">5</div>
+                    <div class="keypad-btn">6</div>
+                    <div class="keypad-btn">7</div>
+                    <div class="keypad-btn">8</div>
+                    <div class="keypad-btn">9</div>
+                </div>
+                <div class="keypad-display">___</div>
+            </div>
+            
+            <!-- Heat Gauge -->
+            <div class="control">
+                <div class="control-emoji">🌡️</div>
+                <div class="control-label">Heat</div>
+                <div class="gauge-container">
+                    <div class="gauge-value">0%</div>
+                    <div class="gauge-control" data-id="heat-gauge">
+                        <div class="gauge-fill"></div>
+                        <div class="gauge-target"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SHIELDS Station -->
+    <div class="station shields">
+        <div class="station-controls">
+            <!-- Shield Button -->
+            <div class="control">
+                <div class="control-emoji">🛡️</div>
+                <div class="control-label">Shield</div>
+                <div class="btn-control" data-id="shield-btn"></div>
+            </div>
+            
+            <!-- Battery Slider -->
+            <div class="control">
+                <div class="control-emoji">🔋</div>
+                <div class="control-label">Battery</div>
+                <div class="slider-container">
+                    <input type="range" class="slider-control" data-id="battery-slider" min="0" max="100" value="50">
+                    <div class="slider-value">50</div>
+                </div>
+            </div>
+            
+            <!-- Boost Toggle -->
+            <div class="control">
+                <div class="control-emoji">🌟</div>
+                <div class="control-label">Boost</div>
+                <div class="toggle-control" data-id="boost-toggle">
+                    <div class="toggle-slider"></div>
+                </div>
+                <div class="toggle-state">OFF</div>
+            </div>
+            
+            <!-- Frequency Dial -->
+            <div class="control">
+                <div class="control-emoji">💚</div>
+                <div class="control-label">Freq</div>
+                <div class="dial-control" data-id="freq-dial">
+                    <div class="dial-marks"></div>
+                    <div class="dial-pointer"></div>
+                    <div class="dial-value">0</div>
+                </div>
+            </div>
+            
+            <!-- Lock Keypad -->
+            <div class="control">
+                <div class="control-emoji">🔐</div>
+                <div class="control-label">Lock</div>
+                <div class="keypad-control" data-id="lock-keypad">
+                    <div class="keypad-btn">1</div>
+                    <div class="keypad-btn">2</div>
+                    <div class="keypad-btn">3</div>
+                    <div class="keypad-btn">4</div>
+                    <div class="keypad-btn">5</div>
+                    <div class="keypad-btn">6</div>
+                    <div class="keypad-btn">7</div>
+                    <div class="keypad-btn">8</div>
+                    <div class="keypad-btn">9</div>
+                </div>
+                <div class="keypad-display">___</div>
+            </div>
+            
+            <!-- Level Gauge -->
+            <div class="control">
+                <div class="control-emoji">📊</div>
+                <div class="control-label">Level</div>
+                <div class="gauge-container">
+                    <div class="gauge-value">0%</div>
+                    <div class="gauge-control" data-id="level-gauge">
+                        <div class="gauge-fill"></div>
+                        <div class="gauge-target"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ENGINES Station -->
+    <div class="station engines">
+        <div class="station-controls">
+            <!-- Thrust Button -->
+            <div class="control">
+                <div class="control-emoji">🏃</div>
+                <div class="control-label">Thrust</div>
+                <div class="btn-control" data-id="thrust-btn"></div>
+            </div>
+            
+            <!-- Gear Slider -->
+            <div class="control">
+                <div class="control-emoji">⚙️</div>
+                <div class="control-label">Gear</div>
+                <div class="slider-container">
+                    <input type="range" class="slider-control" data-id="gear-slider" min="0" max="100" value="50">
+                    <div class="slider-value">50</div>
+                </div>
+            </div>
+            
+            <!-- Core Toggle -->
+            <div class="control">
+                <div class="control-emoji">🔵</div>
+                <div class="control-label">Core</div>
+                <div class="toggle-control" data-id="core-toggle">
+                    <div class="toggle-slider"></div>
+                </div>
+                <div class="toggle-state">OFF</div>
+            </div>
+            
+            <!-- Vortex Dial -->
+            <div class="control">
+                <div class="control-emoji">🌀</div>
+                <div class="control-label">Vortex</div>
+                <div class="dial-control" data-id="vortex-dial">
+                    <div class="dial-marks"></div>
+                    <div class="dial-pointer"></div>
+                    <div class="dial-value">0</div>
+                </div>
+            </div>
+            
+            <!-- Code Keypad -->
+            <div class="control">
+                <div class="control-emoji">🗝️</div>
+                <div class="control-label">Code</div>
+                <div class="keypad-control" data-id="code-keypad">
+                    <div class="keypad-btn">1</div>
+                    <div class="keypad-btn">2</div>
+                    <div class="keypad-btn">3</div>
+                    <div class="keypad-btn">4</div>
+                    <div class="keypad-btn">5</div>
+                    <div class="keypad-btn">6</div>
+                    <div class="keypad-btn">7</div>
+                    <div class="keypad-btn">8</div>
+                    <div class="keypad-btn">9</div>
+                </div>
+                <div class="keypad-display">___</div>
+            </div>
+            
+            <!-- Speed Gauge -->
+            <div class="control">
+                <div class="control-emoji">💨</div>
+                <div class="control-label">Speed</div>
+                <div class="gauge-container">
+                    <div class="gauge-value">0%</div>
+                    <div class="gauge-control" data-id="speed-gauge">
+                        <div class="gauge-fill"></div>
+                        <div class="gauge-target"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- COMMS Station -->
+    <div class="station comms">
+        <div class="station-controls">
+            <!-- Signal Button -->
+            <div class="control">
+                <div class="control-emoji">📡</div>
+                <div class="control-label">Signal</div>
+                <div class="btn-control" data-id="signal-btn"></div>
+            </div>
+            
+            <!-- Radio Slider -->
+            <div class="control">
+                <div class="control-emoji">📻</div>
+                <div class="control-label">Radio</div>
+                <div class="slider-container">
+                    <input type="range" class="slider-control" data-id="radio-slider" min="0" max="100" value="50">
+                    <div class="slider-value">50</div>
+                </div>
+            </div>
+            
+            <!-- Beacon Toggle -->
+            <div class="control">
+                <div class="control-emoji">🔆</div>
+                <div class="control-label">Beacon</div>
+                <div class="toggle-control" data-id="beacon-toggle">
+                    <div class="toggle-slider"></div>
+                </div>
+                <div class="toggle-state">OFF</div>
+            </div>
+            
+            <!-- Tuner Dial -->
+            <div class="control">
+                <div class="control-emoji">🎚️</div>
+                <div class="control-label">Tuner</div>
+                <div class="dial-control" data-id="tuner-dial">
+                    <div class="dial-marks"></div>
+                    <div class="dial-pointer"></div>
+                    <div class="dial-value">0</div>
+                </div>
+            </div>
+            
+            <!-- Phone Keypad -->
+            <div class="control">
+                <div class="control-emoji">📱</div>
+                <div class="control-label">Phone</div>
+                <div class="keypad-control" data-id="phone-keypad">
+                    <div class="keypad-btn">1</div>
+                    <div class="keypad-btn">2</div>
+                    <div class="keypad-btn">3</div>
+                    <div class="keypad-btn">4</div>
+                    <div class="keypad-btn">5</div>
+                    <div class="keypad-btn">6</div>
+                    <div class="keypad-btn">7</div>
+                    <div class="keypad-btn">8</div>
+                    <div class="keypad-btn">9</div>
+                </div>
+                <div class="keypad-display">___</div>
+            </div>
+            
+            <!-- Strength Gauge -->
+            <div class="control">
+                <div class="control-emoji">📶</div>
+                <div class="control-label">Strength</div>
+                <div class="gauge-container">
+                    <div class="gauge-value">0%</div>
+                    <div class="gauge-control" data-id="strength-gauge">
+                        <div class="gauge-fill"></div>
+                        <div class="gauge-target"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Game Over Screen -->
+<div id="game-over">
+    <div class="game-over-title">MISSION FAILED</div>
+    <div class="final-score">Final Score: <span id="final-score">0</span></div>
+    <button class="restart-btn" onclick="restartGame()">RESTART MISSION</button>
+</div>
+
+<script>
+// Game State
+const gameState = {
+    score: 0,
+    health: 100,
+    time: 0,
+    difficulty: 1,
+    currentCommand: null,
+    commandTimeout: null,
+    isGameOver: false,
+    activeStation: 'weapons'
+};
+
+// Control Definitions
+const controls = {
+    // WEAPONS
+    'fire-btn': { type: 'button', emoji: '🔥', name: 'Fire', station: 'WEAPONS' },
+    'target-slider': { type: 'slider', emoji: '🎯', name: 'Target', station: 'WEAPONS' },
+    'power-toggle': { type: 'toggle', emoji: '⚡', name: 'Power', station: 'WEAPONS' },
+    'missile-dial': { type: 'dial', emoji: '🚀', name: 'Missile', station: 'WEAPONS' },
+    'bomb-keypad': { type: 'keypad', emoji: '💣', name: 'Bomb', station: 'WEAPONS' },
+    'heat-gauge': { type: 'gauge', emoji: '🌡️', name: 'Heat', station: 'WEAPONS' },
+    
+    // SHIELDS
+    'shield-btn': { type: 'button', emoji: '🛡️', name: 'Shield', station: 'SHIELDS' },
+    'battery-slider': { type: 'slider', emoji: '🔋', name: 'Battery', station: 'SHIELDS' },
+    'boost-toggle': { type: 'toggle', emoji: '🌟', name: 'Boost', station: 'SHIELDS' },
+    'freq-dial': { type: 'dial', emoji: '💚', name: 'Frequency', station: 'SHIELDS' },
+    'lock-keypad': { type: 'keypad', emoji: '🔐', name: 'Lock', station: 'SHIELDS' },
+    'level-gauge': { type: 'gauge', emoji: '📊', name: 'Level', station: 'SHIELDS' },
+    
+    // ENGINES
+    'thrust-btn': { type: 'button', emoji: '🏃', name: 'Thrust', station: 'ENGINES' },
+    'gear-slider': { type: 'slider', emoji: '⚙️', name: 'Gear', station: 'ENGINES' },
+    'core-toggle': { type: 'toggle', emoji: '🔵', name: 'Core', station: 'ENGINES' },
+    'vortex-dial': { type: 'dial', emoji: '🌀', name: 'Vortex', station: 'ENGINES' },
+    'code-keypad': { type: 'keypad', emoji: '🗝️', name: 'Code', station: 'ENGINES' },
+    'speed-gauge': { type: 'gauge', emoji: '💨', name: 'Speed', station: 'ENGINES' },
+    
+    // COMMS
+    'signal-btn': { type: 'button', emoji: '📡', name: 'Signal', station: 'COMMS' },
+    'radio-slider': { type: 'slider', emoji: '📻', name: 'Radio', station: 'COMMS' },
+    'beacon-toggle': { type: 'toggle', emoji: '🔆', name: 'Beacon', station: 'COMMS' },
+    'tuner-dial': { type: 'dial', emoji: '🎚️', name: 'Tuner', station: 'COMMS' },
+    'phone-keypad': { type: 'keypad', emoji: '📱', name: 'Phone', station: 'COMMS' },
+    'strength-gauge': { type: 'gauge', emoji: '📶', name: 'Strength', station: 'COMMS' }
+};
+
+// Command Templates
+const commandTemplates = {
+    button: (emoji, station) => `[${station}] Press the ${emoji} button!`,
+    slider: (emoji, value, station) => `[${station}] Set ${emoji} slider to ${value}%`,
+    toggle: (emoji, state, station) => `[${station}] Toggle ${emoji} ${state}`,
+    dial: (emoji, position, station) => `[${station}] Turn ${emoji} dial to position ${position}`,
+    keypad: (emoji, code, station) => `[${station}] Enter code ${code} on ${emoji} keypad`,
+    gauge: (emoji, value, station) => `[${station}] Wait for ${emoji} gauge to reach ${value}%`
+};
+
+// Initialize Station Tabs
+function initializeTabs() {
+    const tabs = document.querySelectorAll('.station-tab');
+    const stations = document.querySelectorAll('.station');
+    const controlPanel = document.getElementById('control-panel');
+    
+    tabs.forEach(tab => {
+        tab.addEventListener('click', function() {
+            const stationName = this.dataset.station;
+            
+            // Update active tab
+            tabs.forEach(t => t.classList.remove('active'));
+            this.classList.add('active');
+            
+            // Update active station
+            stations.forEach(s => s.classList.remove('active'));
+            document.querySelector(`.station.${stationName}`).classList.add('active');
+            
+            // Update control panel border color
+            controlPanel.style.borderColor = getComputedStyle(this).color;
+            
+            gameState.activeStation = stationName;
+        });
+    });
+}
+
+// Initialize Controls
+function initializeControls() {
+    // Buttons
+    document.querySelectorAll('.btn-control').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const id = this.dataset.id;
+            checkCommand(id, 'button', true);
+            this.parentElement.classList.add('active');
+            setTimeout(() => this.parentElement.classList.remove('active'), 200);
+        });
+        
+        // Touch events for better mobile response
+        btn.addEventListener('touchstart', function(e) {
+            e.preventDefault();
+            this.click();
+        });
+    });
+
+    // Sliders
+    document.querySelectorAll('.slider-control').forEach(slider => {
+        slider.addEventListener('input', function() {
+            const value = this.value;
+            this.parentElement.querySelector('.slider-value').textContent = value;
+            const id = this.dataset.id;
+            checkCommand(id, 'slider', parseInt(value));
+        });
+    });
+
+    // Toggles
+    document.querySelectorAll('.toggle-control').forEach(toggle => {
+        toggle.addEventListener('click', function() {
+            this.classList.toggle('on');
+            const state = this.classList.contains('on') ? 'ON' : 'OFF';
+            this.parentElement.querySelector('.toggle-state').textContent = state;
+            const id = this.dataset.id;
+            checkCommand(id, 'toggle', state);
+        });
+    });
+
+    // Dials
+    document.querySelectorAll('.dial-control').forEach(dial => {
+        let rotation = 0;
+        let position = 0;
+        
+        // Add dial marks
+        const marks = dial.querySelector('.dial-marks');
+        for (let i = 0; i < 8; i++) {
+            const mark = document.createElement('div');
+            mark.className = 'dial-mark';
+            mark.style.transform = `rotate(${i * 45}deg) translateY(-35px)`;
+            mark.style.left = '49%';
+            mark.style.transformOrigin = 'center 35px';
+            marks.appendChild(mark);
+        }
+        
+        dial.addEventListener('click', function() {
+            rotation = (rotation + 45) % 360;
+            position = Math.floor(rotation / 45);
+            this.querySelector('.dial-pointer').style.transform = `rotate(${rotation}deg)`;
+            this.querySelector('.dial-value').textContent = position;
+            const id = this.dataset.id;
+            checkCommand(id, 'dial', position);
+        });
+    });
+
+    // Keypads
+    document.querySelectorAll('.keypad-control').forEach(keypad => {
+        let code = '';
+        const display = keypad.parentElement.querySelector('.keypad-display');
+        
+        keypad.querySelectorAll('.keypad-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                if (code.length < 3) {
+                    code += this.textContent;
+                    display.textContent = code.padEnd(3, '_');
+                    
+                    if (code.length === 3) {
+                        const id = keypad.dataset.id;
+                        checkCommand(id, 'keypad', code);
+                        setTimeout(() => {
+                            code = '';
+                            display.textContent = '___';
+                        }, 1000);
+                    }
+                }
+            });
+            
+            // Touch events for better mobile response
+            btn.addEventListener('touchstart', function(e) {
+                e.preventDefault();
+                this.click();
+            });
+        });
+    });
+
+    // Gauges (animated automatically)
+    setInterval(updateGauges, 100);
+}
+
+// Update Gauges
+function updateGauges() {
+    document.querySelectorAll('.gauge-control').forEach(gauge => {
+        const fill = gauge.querySelector('.gauge-fill');
+        const valueDisplay = gauge.parentElement.parentElement.querySelector('.gauge-value');
+        let currentValue = parseInt(fill.style.width) || 0;
+        
+        // Random fluctuation
+        const change = (Math.random() - 0.5) * 5;
+        currentValue = Math.max(0, Math.min(100, currentValue + change));
+        
+        fill.style.width = currentValue + '%';
+        valueDisplay.textContent = Math.floor(currentValue) + '%';
+        
+        // Check gauge commands
+        const id = gauge.dataset.id;
+        if (gameState.currentCommand && gameState.currentCommand.controlId === id) {
+            checkCommand(id, 'gauge', Math.floor(currentValue));
+        }
+    });
+}
+
+// Generate Random Command
+function generateCommand() {
+    if (gameState.isGameOver) return;
+    
+    const controlIds = Object.keys(controls);
+    const randomId = controlIds[Math.floor(Math.random() * controlIds.length)];
+    const control = controls[randomId];
+    
+    let command = {};
+    command.controlId = randomId;
+    command.type = control.type;
+    command.emoji = control.emoji;
+    command.station = control.station;
+    
+    switch (control.type) {
+        case 'button':
+            command.text = commandTemplates.button(control.emoji, control.station);
+            command.target = true;
+            break;
+        case 'slider':
+            command.target = Math.floor(Math.random() * 5) * 20 + 10; // 10, 30, 50, 70, 90
+            command.text = commandTemplates.slider(control.emoji, command.target, control.station);
+            break;
+        case 'toggle':
+            command.target = Math.random() > 0.5 ? 'ON' : 'OFF';
+            command.text = commandTemplates.toggle(control.emoji, command.target, control.station);
+            break;
+        case 'dial':
+            command.target = Math.floor(Math.random() * 8);
+            command.text = commandTemplates.dial(control.emoji, command.target, control.station);
+            break;
+        case 'keypad':
+            command.target = String(Math.floor(Math.random() * 900) + 100);
+            command.text = commandTemplates.keypad(control.emoji, command.target, control.station);
+            break;
+        case 'gauge':
+            command.target = Math.floor(Math.random() * 5) * 20 + 10;
+            command.text = commandTemplates.gauge(control.emoji, command.target, control.station);
+            break;
+    }
+    
+    gameState.currentCommand = command;
+    displayCommand(command.text);
+    
+    // Set timeout based on difficulty
+    const timeout = Math.max(3000, 8000 - (gameState.difficulty * 500));
+    gameState.commandTimeout = setTimeout(() => {
+        commandFailed();
+    }, timeout);
+    
+    // Visual urgency indicator
+    setTimeout(() => {
+        document.getElementById('command-display').classList.add('command-urgent');
+    }, timeout - 2000);
+}
+
+// Display Command
+function displayCommand(text) {
+    const display = document.getElementById('command-display');
+    display.textContent = text;
+    display.classList.remove('command-urgent');
+}
+
+// Check Command
+function checkCommand(controlId, type, value) {
+    if (!gameState.currentCommand || gameState.currentCommand.controlId !== controlId) {
+        return;
+    }
+    
+    let success = false;
+    
+    switch (type) {
+        case 'button':
+            success = value === true;
+            break;
+        case 'slider':
+            success = Math.abs(value - gameState.currentCommand.target) <= 5;
+            break;
+        case 'toggle':
+            success = value === gameState.currentCommand.target;
+            break;
+        case 'dial':
+            success = value === gameState.currentCommand.target;
+            break;
+        case 'keypad':
+            success = value === gameState.currentCommand.target;
+            break;
+        case 'gauge':
+            success = Math.abs(value - gameState.currentCommand.target) <= 5;
+            break;
+    }
+    
+    if (success) {
+        commandSuccess();
+    }
+}
+
+// Command Success
+function commandSuccess() {
+    clearTimeout(gameState.commandTimeout);
+    gameState.score += 10 * gameState.difficulty;
+    updateHUD();
+    
+    // Flash success
+    document.getElementById('command-display').classList.add('success-flash');
+    displayCommand('SUCCESS! +' + (10 * gameState.difficulty) + ' points');
+    
+    // Generate next command after delay
+    setTimeout(() => {
+        generateCommand();
+    }, 1500);
+    
+    // Increase difficulty every 5 successful commands
+    if (gameState.score % 50 === 0) {
+        gameState.difficulty++;
+    }
+}
+
+// Command Failed
+function commandFailed() {
+    gameState.health -= 10;
+    updateHUD();
+    
+    // Flash failure
+    document.getElementById('command-display').classList.add('failure-flash');
+    displayCommand('FAILED! Hull damaged!');
+    
+    if (gameState.health <= 0) {
+        gameOver();
+    } else {
+        setTimeout(() => {
+            generateCommand();
+        }, 2000);
+    }
+}
+
+// Update HUD
+function updateHUD() {
+    document.getElementById('score').textContent = gameState.score;
+    document.getElementById('health').textContent = gameState.health;
+    document.getElementById('timer').textContent = Math.floor(gameState.time);
+}
+
+// Game Over
+function gameOver() {
+    gameState.isGameOver = true;
+    clearTimeout(gameState.commandTimeout);
+    document.getElementById('final-score').textContent = gameState.score;
+    document.getElementById('game-over').classList.add('active');
+}
+
+// Restart Game
+function restartGame() {
+    gameState.score = 0;
+    gameState.health = 100;
+    gameState.time = 0;
+    gameState.difficulty = 1;
+    gameState.isGameOver = false;
+    document.getElementById('game-over').classList.remove('active');
+    updateHUD();
+    generateCommand();
+}
+
+// Create Starfield
+function createStarfield() {
+    const stars = document.getElementById('stars');
+    for (let i = 0; i < 50; i++) {
+        const star = document.createElement('div');
+        star.className = 'star';
+        star.style.left = Math.random() * 100 + '%';
+        star.style.top = Math.random() * 100 + '%';
+        star.style.animationDelay = Math.random() * 3 + 's';
+        stars.appendChild(star);
+    }
+}
+
+// Game Timer
+setInterval(() => {
+    if (!gameState.isGameOver) {
+        gameState.time += 0.1;
+        updateHUD();
+    }
+}, 100);
+
+// Swipe support for station switching
+let touchStartX = 0;
+let touchEndX = 0;
+
+document.getElementById('control-panel').addEventListener('touchstart', function(e) {
+    touchStartX = e.changedTouches[0].screenX;
+}, false);
+
+document.getElementById('control-panel').addEventListener('touchend', function(e) {
+    touchEndX = e.changedTouches[0].screenX;
+    handleSwipe();
+}, false);
+
+function handleSwipe() {
+    const swipeThreshold = 50;
+    const diff = touchStartX - touchEndX;
+    
+    if (Math.abs(diff) > swipeThreshold) {
+        const stations = ['weapons', 'shields', 'engines', 'comms'];
+        const currentIndex = stations.indexOf(gameState.activeStation);
+        let newIndex;
+        
+        if (diff > 0) {
+            // Swipe left - next station
+            newIndex = (currentIndex + 1) % stations.length;
+        } else {
+            // Swipe right - previous station
+            newIndex = (currentIndex - 1 + stations.length) % stations.length;
+        }
+        
+        const newStation = stations[newIndex];
+        document.querySelector(`.station-tab[data-station="${newStation}"]`).click();
+    }
+}
+
+// Initialize Game
+window.addEventListener('DOMContentLoaded', () => {
+    createStarfield();
+    initializeTabs();
+    initializeControls();
+    updateHUD();
+    
+    // Start game after 2 seconds
+    setTimeout(() => {
+        displayCommand('Mission Starting!');
+        setTimeout(() => {
+            generateCommand();
+        }, 2000);
+    }, 1000);
+});
+</script>
+
+</body>
+</html>
